@@ -24,8 +24,13 @@ export const useAppStore = create<AppState>()(
       tools: [], // Initialize empty, will be loaded from file or persistence
       analyses: {},
       settings: {
+        provider: 'ollama',
         ollamaUrl: 'http://localhost:11434',
         ollamaModel: 'llama3',
+        openaiApiKey: '',
+        openaiModel: 'gpt-4o-mini',
+        claudeApiKey: '',
+        claudeModel: 'claude-haiku-4-5-20251001',
       },
 
       setTenders: (tenders) => set({ tenders }),

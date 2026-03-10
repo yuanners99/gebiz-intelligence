@@ -1,9 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
-import { fetchTenders, triggerCrawl, waitForTenders } from '../services/dataService';
+import { fetchTenders } from '../services/dataService';
 import { analyzeTender } from '../services/ollama';
-import { RefreshCw, Play, CheckCircle, AlertTriangle, ExternalLink, Calendar, Loader2, ChevronRight, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Play, CheckCircle, AlertTriangle, ExternalLink, Calendar, Loader2, ChevronRight, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import clsx from 'clsx';
+
+// Parse GeBIZ date strings like "19 Mar 2026 01:00 PM" or "19 Mar 2026"
+const parseGeBizDate = (dateStr: string): Date | null => {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? null : d;
+};
 
 export const Dashboard = () => {
   const { tenders, setTenders, tools, settings, analyses, addAnalysis } = useAppStore();
@@ -13,6 +20,7 @@ export const Dashboard = () => {
   const [selectedTenderId, setSelectedTenderId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isLowScoreCollapsed, setIsLowScoreCollapsed] = useState(true);
+  const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'week' | 'month'>('all');
 
   const handleCopyTitle = (tender: any) => {
     navigator.clipboard.writeText(tender.title);
@@ -20,15 +28,14 @@ export const Dashboard = () => {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleOpenGeBiz = () => {
-    window.open("https://www.gebiz.gov.sg/ptn/opportunity/BOListing.xhtml?origin=menu", "_blank");
+  const handleOpenGeBiz = (tender: any) => {
+    window.open(tender.link, "_blank");
   };
 
   const loadData = async () => {
     setLoading(true);
     try {
-      await triggerCrawl();
-      const data = await waitForTenders();
+      const data = await fetchTenders();
       setTenders(data);
       if (data.length > 0 && !selectedTenderId) {
         setSelectedTenderId(data[0].id);
@@ -67,11 +74,24 @@ export const Dashboard = () => {
   };
 
   // Sort and Filter Tenders
-  const sortedTenders = [...tenders].sort((a, b) => {
-    const scoreA = analyses[a.id]?.relevanceScore || 0;
-    const scoreB = analyses[b.id]?.relevanceScore || 0;
-    return scoreB - scoreA;
-  });
+  const sortedTenders = [...tenders]
+    .filter(t => {
+      if (dateFilter === 'all') return true;
+      const date = parseGeBizDate(t.closingDate);
+      if (!date) return true;
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const endOfToday = new Date(startOfToday.getTime() + 86400000 - 1);
+      if (dateFilter === 'today') return date >= startOfToday && date <= endOfToday;
+      if (dateFilter === 'week') return date >= startOfToday && date <= new Date(startOfToday.getTime() + 7 * 86400000);
+      if (dateFilter === 'month') return date >= startOfToday && date <= new Date(startOfToday.getTime() + 30 * 86400000);
+      return true;
+    })
+    .sort((a, b) => {
+      const scoreA = analyses[a.id]?.relevanceScore || 0;
+      const scoreB = analyses[b.id]?.relevanceScore || 0;
+      return scoreB - scoreA;
+    });
 
   const scoredTenders = sortedTenders.filter(t => (analyses[t.id]?.relevanceScore || 0) > 0);
   const unscoredTenders = sortedTenders.filter(t => (analyses[t.id]?.relevanceScore || 0) === 0);
@@ -120,24 +140,12 @@ export const Dashboard = () => {
         <div>
           <h1 className="text-3xl font-bold text-white">Opportunity Pipeline</h1>
           <p className="text-gray-400 mt-1">
-            {tenders.length} tenders found • {Object.keys(analyses).length} analyzed
+            {sortedTenders.length}{dateFilter !== 'all' ? ` of ${tenders.length}` : ''} tenders • {Object.keys(analyses).length} analyzed
           </p>
         </div>
         
         <div className="flex space-x-3">
-          <button 
-            onClick={loadData}
-            disabled={loading}
-            className={clsx(
-              "flex items-center space-x-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm transition-colors",
-              loading && "opacity-70 cursor-not-allowed"
-            )}
-          >
-            {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-            <span>{loading ? 'Refreshing...' : 'Refresh Feed'}</span>
-          </button>
-          
-          <button 
+          <button
             onClick={handleAnalyze}
             disabled={analyzing}
             className={clsx(
@@ -149,7 +157,7 @@ export const Dashboard = () => {
           >
             {analyzing ? (
               <>
-                <RefreshCw size={16} className="animate-spin" />
+                <Loader2 size={16} className="animate-spin" />
                 <span>Analyzing ({Math.round(progress)}%)...</span>
               </>
             ) : (
@@ -166,8 +174,24 @@ export const Dashboard = () => {
       <div className="flex flex-1 gap-6 min-h-0">
         {/* Left Column: List (Wider) */}
         <div className="w-5/12 flex flex-col min-h-0 bg-[#242424] border border-gray-800 rounded-xl overflow-hidden">
-          <div className="p-4 border-b border-gray-800 bg-gray-900/50">
-             <h2 className="text-sm font-medium text-gray-400 uppercase tracking-wider">Tender List</h2>
+          <div className="p-4 border-b border-gray-800 bg-gray-900/50 space-y-3">
+            <h2 className="text-sm font-medium text-gray-400 uppercase tracking-wider">Tender List</h2>
+            <div className="flex gap-1.5">
+              {(['all', 'today', 'week', 'month'] as const).map(f => (
+                <button
+                  key={f}
+                  onClick={() => setDateFilter(f)}
+                  className={clsx(
+                    "flex-1 text-xs py-1.5 rounded-md border transition-colors",
+                    dateFilter === f
+                      ? "bg-blue-600 border-blue-500 text-white"
+                      : "bg-gray-800 border-gray-700 text-gray-400 hover:text-white hover:border-gray-500"
+                  )}
+                >
+                  {f === 'all' ? 'All' : f === 'today' ? 'Today' : f === 'week' ? 'This Week' : 'This Month'}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-2">
             {/* Scored Items */}
@@ -247,10 +271,10 @@ export const Dashboard = () => {
                       >
                         {copiedId === `title-${selectedTender.id}` ? <Check size={20} className="text-green-500" /> : <Copy size={20} />}
                       </button>
-                      <button 
-                        onClick={handleOpenGeBiz}
+                      <button
+                        onClick={() => handleOpenGeBiz(selectedTender)}
                         className="p-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors shadow-lg shadow-blue-900/20"
-                        title="Open GeBIZ Website"
+                        title="Open on GeBIZ"
                       >
                         <ExternalLink size={20} />
                       </button>

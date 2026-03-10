@@ -33,3 +33,4 @@ jobs:
         with:
           commit_message: "chore: update opportunities data [skip ci]"
           file_pattern: "public/data/opportunities.json"
+          add_options: "--force"  # Required because opportunities.json is in .gitignore (intentional — CI commits fresh data, local dev does not)

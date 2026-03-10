@@ -27,7 +27,17 @@ export interface Tool {
   url?: string;
 }
 
+export type AIProvider = 'ollama' | 'openai' | 'claude';
+
 export interface AppSettings {
+  provider: AIProvider;
+  // Ollama
   ollamaUrl: string;
   ollamaModel: string;
+  // OpenAI
+  openaiApiKey: string;
+  openaiModel: string;
+  // Claude
+  claudeApiKey: string;
+  claudeModel: string;
 }

@@ -5,6 +5,7 @@ from typing import List, Optional
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from pydantic import BaseModel
 import uvicorn
+import requests
 from fastapi.middleware.cors import CORSMiddleware
 
 # Import logic from existing scripts
@@ -126,6 +127,74 @@ def run_crawl():
             print("Background crawl found no data.")
     except Exception as e:
         print(f"Background crawl failed: {e}")
+
+class AnalyzeRequest(BaseModel):
+    provider: str  # 'ollama' | 'openai' | 'claude'
+    prompt: str
+    # Ollama
+    ollamaUrl: Optional[str] = "http://localhost:11434"
+    ollamaModel: Optional[str] = "llama3"
+    # OpenAI
+    openaiApiKey: Optional[str] = None
+    openaiModel: Optional[str] = "gpt-4o-mini"
+    # Claude
+    claudeApiKey: Optional[str] = None
+    claudeModel: Optional[str] = "claude-haiku-4-5-20251001"
+
+@app.post("/api/analyze-tender")
+def analyze_tender(request: AnalyzeRequest):
+    try:
+        if request.provider == "ollama":
+            resp = requests.post(
+                f"{request.ollamaUrl}/api/generate",
+                json={"model": request.ollamaModel, "prompt": request.prompt, "stream": False, "format": "json"},
+                timeout=60,
+            )
+            resp.raise_for_status()
+            return {"result": resp.json()["response"]}
+
+        elif request.provider == "openai":
+            if not request.openaiApiKey:
+                raise HTTPException(status_code=400, detail="OpenAI API key is required")
+            resp = requests.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={"Authorization": f"Bearer {request.openaiApiKey}", "Content-Type": "application/json"},
+                json={
+                    "model": request.openaiModel,
+                    "messages": [{"role": "user", "content": request.prompt}],
+                    "response_format": {"type": "json_object"},
+                },
+                timeout=60,
+            )
+            resp.raise_for_status()
+            return {"result": resp.json()["choices"][0]["message"]["content"]}
+
+        elif request.provider == "claude":
+            if not request.claudeApiKey:
+                raise HTTPException(status_code=400, detail="Claude API key is required")
+            resp = requests.post(
+                "https://api.anthropic.com/v1/messages",
+                headers={
+                    "x-api-key": request.claudeApiKey,
+                    "anthropic-version": "2023-06-01",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": request.claudeModel,
+                    "max_tokens": 1024,
+                    "messages": [{"role": "user", "content": request.prompt}],
+                },
+                timeout=60,
+            )
+            resp.raise_for_status()
+            return {"result": resp.json()["content"][0]["text"]}
+
+        else:
+            raise HTTPException(status_code=400, detail=f"Unknown provider: {request.provider}")
+
+    except requests.RequestException as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
 
 @app.get("/api/tenders")
 def get_tenders():
