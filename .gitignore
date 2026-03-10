@@ -1,0 +1,19 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+backend/venv/
+backend/.venv/
+.pytest_cache/
+
+# Local Data — generated after running the crawler/tools ingestion, not committed
+public/data/tools.json
+public/data/opportunities.json
+
+# Node
+node_modules/
+dist/
+
+# Env
+.env

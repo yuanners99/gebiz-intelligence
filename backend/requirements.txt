@@ -1,0 +1,8 @@
+tinyfish>=0.2.0
+requests>=2.31.0
+beautifulsoup4>=4.12.3
+fastapi>=0.109.0
+uvicorn>=0.27.0
+python-multipart>=0.0.9
+# playwright kept for add_tool.py URL scraping
+playwright>=1.49.0
