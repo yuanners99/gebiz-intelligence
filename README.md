@@ -62,6 +62,12 @@ Go to **Tools** and add your company's products or services — either by URL or
 
 On the **Dashboard**, click **Run AI Analysis** to score all tenders against your tools.
 
+## Data
+
+- Tender listings are saved to `public/data/opportunities.json` and refreshed daily by GitHub Actions
+- Company tools are saved to `public/data/tools.json` on your local machine
+- Analysis results are stored in your browser's localStorage
+
 ## License
 
 MIT
