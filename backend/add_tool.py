@@ -11,28 +11,56 @@ from playwright.sync_api import sync_playwright
 TOOLS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "data", "tools.json")
 SAMPLE_TOOLS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "data", "tools.sample.json")
 
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
 def scrape_url(url):
     print(f"Scraping {url}...")
+
+    # Try plain HTTP request first (faster, works for most sites)
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=15)
+        if resp.ok and resp.text.strip():
+            from html.parser import HTMLParser
+            class TextExtractor(HTMLParser):
+                def __init__(self):
+                    super().__init__()
+                    self.text_parts = []
+                    self._skip = False
+                def handle_starttag(self, tag, attrs):
+                    if tag in ("script", "style", "nav", "footer"):
+                        self._skip = True
+                def handle_endtag(self, tag):
+                    if tag in ("script", "style", "nav", "footer"):
+                        self._skip = False
+                def handle_data(self, data):
+                    if not self._skip:
+                        self.text_parts.append(data)
+            parser = TextExtractor()
+            parser.feed(resp.text)
+            text = " ".join(" ".join(parser.text_parts).split())
+            if len(text) > 200:
+                print(f"Scraped via HTTP ({len(text)} chars)")
+                return text[:8000]
+    except Exception as e:
+        print(f"HTTP scrape failed: {e}")
+
+    # Fall back to Playwright for JS-heavy or bot-protected sites
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            page = browser.new_page()
-            
+            browser = p.chromium.launch(headless=True, args=["--disable-http2"])
+            page = browser.new_page(extra_http_headers=HEADERS)
             page.goto(url, timeout=30000)
             page.wait_for_load_state('networkidle', timeout=10000)
-            
-            # Get main content text
-            # Try to get meaningful text, avoiding nav/footer if possible
-            # But for simplicity, let's get body text and clean it
-            text = page.inner_text("body")
-            
-            # Cleanup: remove excessive whitespace
-            clean_text = " ".join(text.split())
+            text = " ".join(page.inner_text("body").split())
             browser.close()
-            return clean_text[:8000] # Limit context window for LLM
-            
+            print(f"Scraped via Playwright ({len(text)} chars)")
+            return text[:8000]
     except Exception as e:
-        print(f"Error scraping {url}: {e}")
+        print(f"Playwright scrape failed: {e}")
         return None
 
 def analyze_with_ollama(text, ollama_url, model):

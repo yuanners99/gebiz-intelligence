@@ -25,8 +25,8 @@ export const useAppStore = create<AppState>()(
       analyses: {},
       settings: {
         provider: 'ollama',
-        ollamaUrl: 'http://localhost:11434',
-        ollamaModel: 'llama3',
+        ollamaUrl: 'http://10.9.12.11:11434',
+        ollamaModel: 'llama3.1:8b',
         openaiApiKey: '',
         openaiModel: 'gpt-4o-mini',
         claudeApiKey: '',

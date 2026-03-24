@@ -20,7 +20,7 @@ export const Tools = () => {
   });
   const [capabilityInput, setCapabilityInput] = useState('');
 
-  const API_BASE = 'http://localhost:8000';
+  const API_BASE = '';
 
   const handleAnalyzeUrl = async () => {
     if (!urlInput.trim()) return;
@@ -55,7 +55,7 @@ export const Tools = () => {
       });
       setImportMode('manual'); // Switch to manual to review
     } catch (err: any) {
-      setError(err.message || 'Failed to analyze URL. Please ensure the backend server is running.');
+      setError(err.message || 'Failed to analyze URL. Please ensure the backend server is running and your AI provider is configured in Settings.');
       console.error(err);
     } finally {
       setAnalyzing(false);
@@ -187,7 +187,7 @@ export const Tools = () => {
                   </button>
                 </div>
                 <p className="text-xs text-gray-500 mt-2">
-                  We'll scrape this page and use Ollama to extract the tool name, description, and capabilities.
+                  We'll scrape this page and use AI to extract the tool name, description, and capabilities.
                 </p>
               </div>
               
