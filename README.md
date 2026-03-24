@@ -30,13 +30,14 @@ pip install -r backend/requirements.txt
 pnpm install
 ```
 
-**2. Add Tinyfish API key to GitHub**
+**2. Fork and add Tinyfish API key to GitHub**
 
-The daily crawler runs via GitHub Actions. To enable it on your fork:
+Tender data is fetched daily by a GitHub Actions workflow. Without the API key set, the workflow is skipped silently — no errors. To enable automated daily crawls on your fork:
 
-1. Go to your repo → **Settings → Secrets and variables → Actions**
-2. Add a secret named `TINYFISH_API_KEY` with your Tinyfish API key
-3. To trigger the first crawl immediately: **Actions → Daily GeBIZ Crawl → Run workflow**
+1. Fork this repo on GitHub
+2. Go to your fork → **Settings → Secrets and variables → Actions**
+3. Add a secret named `TINYFISH_API_KEY` with your Tinyfish API key
+4. To trigger the first crawl immediately: **Actions → Daily GeBIZ Crawl → Run workflow**
 
 **3. Start the app**
 
